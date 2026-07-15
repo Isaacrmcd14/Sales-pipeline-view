@@ -1,0 +1,891 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pipeline — Nations Roof</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+:root{
+  /* palette — InstaLILY design system: beige/white content in a dark green frame */
+  --ink:#0A0A0A; --paper:#fff; --paper-2:#F2F3EC;
+  --green:#2E6B45; --green-deep:#193A29; --sage:#8FB29C; --sage-mute:#9AA388;
+  --border-light:#E4E4DF;
+  --fg:#0A0A0A; --fg-muted:#565656; --fg-subtle:#929292;
+  --status-live:#3BD27A;
+  --error:#B4462F; --warning:#9A7B2E; --info:#2E5E6B;
+  --sage-10:rgba(143,178,156,0.10);
+  --green-06:rgba(46,107,69,0.06);
+
+  /* dark green chrome (frame, topbar, deck backdrop) */
+  --chrome:#193A29; --chrome-2:#22503B;
+  --chrome-border:rgba(242,243,236,0.16);
+  --chrome-fg:#F2F3EC; --chrome-fg-muted:#C2CCBB; --chrome-fg-subtle:#8FA394;
+
+  --font-display:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;
+  --font-mono:'IBM Plex Mono',ui-monospace,monospace;
+  --fs-body:14px; --fs-sm:13px; --fs-label:12px; --fs-meta:11px;
+  --ls-label:0.09em; --ls-brand:0.2em;
+  --radius-pill:999px; --radius-btn:10px; --radius-card:16px; --radius-field:10px;
+  --ease-out:cubic-bezier(0.16,1,0.3,1);
+  --dur-1:160ms; --dur-2:240ms;
+
+  --topbar-h:68px;
+  --frame-pad:12px;
+  --split:36%;
+}
+*,*::before,*::after{box-sizing:border-box;}
+html,body{margin:0;padding:0;height:100%;}
+body{
+  background:var(--chrome); color:var(--ink);
+  font-family:var(--font-display); font-size:var(--fs-body); line-height:1.5;
+  -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+  overflow:hidden;
+}
+body.resizing{cursor:col-resize;user-select:none;}
+svg{display:block;} img{max-width:100%;}
+a{color:inherit;text-decoration:none;}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0;}
+::selection{background:var(--green);color:var(--paper);}
+
+.label{font-family:var(--font-mono);font-weight:400;font-size:var(--fs-label);
+  letter-spacing:var(--ls-label);text-transform:uppercase;color:var(--fg-subtle);}
+.label .num{font-weight:500;color:var(--green);margin-right:7px;}
+body[data-mode="scroll"] .label .num{display:none;}
+.muted{color:var(--fg-muted);} .subtle{color:var(--fg-subtle);}
+
+/* ---------- top bar (dark green chrome, nav only) ---------- */
+.topbar{
+  position:fixed;top:0;left:0;right:0;height:var(--topbar-h);z-index:20;
+  background:var(--chrome);
+  border-bottom:1px solid var(--chrome-border);
+  display:flex;
+}
+.nav{
+  flex:1;display:flex;align-items:center;gap:22px;
+  padding:0 clamp(18px,3vw,40px);
+}
+.brand{display:flex;align-items:center;gap:11px;flex:none;}
+.brand .mark{width:26px;height:26px;color:var(--sage);}
+.brand .wordmark{display:flex;flex-direction:column;line-height:1;}
+.brand .wordmark b{font-family:var(--font-mono);font-weight:500;font-size:13px;letter-spacing:0.18em;color:var(--chrome-fg);}
+.brand .wordmark span{font-family:var(--font-mono);font-size:9.5px;letter-spacing:0.24em;color:var(--chrome-fg-subtle);margin-top:3px;}
+
+.nav-sep{width:1px;align-self:stretch;background:var(--chrome-border);margin:14px 0;}
+
+/* company selector */
+.selector{position:relative;flex:none;}
+.select-wrap{position:relative;}
+.select-wrap select{
+  appearance:none;-webkit-appearance:none;
+  font-family:var(--font-display);font-size:14px;font-weight:400;color:var(--chrome-fg);
+  background:var(--chrome-2);border:1px solid var(--chrome-border);border-radius:var(--radius-field);
+  padding:8px 38px 8px 13px;min-width:210px;cursor:pointer;
+  transition:border-color var(--dur-1) var(--ease-out),box-shadow var(--dur-1) var(--ease-out);
+}
+.select-wrap select:hover{border-color:var(--chrome-fg-subtle);}
+.select-wrap select:focus{outline:none;border-color:var(--sage);box-shadow:0 0 0 3px var(--sage-10);}
+.select-wrap .chev{position:absolute;right:13px;top:50%;transform:translateY(-50%);
+  width:11px;height:11px;color:var(--chrome-fg-subtle);pointer-events:none;}
+
+/* view toggle */
+.viewtog{display:inline-flex;gap:3px;border:1px solid var(--chrome-border);border-radius:var(--radius-pill);padding:3px;flex:none;}
+.viewtog button{
+  font-family:var(--font-mono);font-size:10.5px;letter-spacing:0.08em;text-transform:uppercase;
+  color:var(--chrome-fg-muted);padding:6px 16px;border-radius:var(--radius-pill);
+  transition:all var(--dur-1) var(--ease-out);
+}
+.viewtog button:hover{color:var(--chrome-fg);}
+.viewtog button.on{background:var(--paper-2);color:var(--green-deep);font-weight:500;}
+
+.nav-spacer{flex:1;}
+
+/* client logo lockup (right of nav) */
+.client-logo{display:flex;align-items:center;gap:12px;flex:none;}
+.client-logo .divider{font-family:var(--font-mono);color:var(--chrome-fg-subtle);font-size:12px;}
+.nr-mark{display:flex;align-items:center;gap:9px;}
+.nr-glyph{width:28px;height:28px;flex:none;}
+.nr-text{display:flex;flex-direction:column;line-height:1.05;}
+.nr-text b{font-weight:500;font-size:14px;letter-spacing:0.01em;color:var(--chrome-fg);}
+.nr-text span{font-family:var(--font-mono);font-size:9px;letter-spacing:0.14em;color:var(--chrome-fg-subtle);text-transform:uppercase;margin-top:2px;}
+
+/* ---------- beige sheet inside the dark frame ---------- */
+.stage-wrap{position:fixed;top:var(--topbar-h);left:0;right:0;bottom:0;padding:var(--frame-pad);}
+.scroller{
+  height:100%;overflow-y:scroll;
+  scroll-snap-type:y mandatory;
+  scroll-behavior:smooth;
+  background:var(--paper-2);
+  border-radius:var(--radius-card);
+  background-image:
+    linear-gradient(to right, rgba(10,10,10,0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(10,10,10,0.028) 1px, transparent 1px);
+  background-size:52px 52px;
+}
+.scroller::-webkit-scrollbar{width:9px;}
+.scroller::-webkit-scrollbar-track{background:transparent;}
+.scroller::-webkit-scrollbar-thumb{background:var(--border-light);border-radius:8px;border:2px solid var(--paper-2);}
+.scroller::-webkit-scrollbar-thumb:hover{background:var(--sage-mute);}
+
+/* each call = 1/3 of the sheet, snap one at a time */
+.call{
+  height:calc((100vh - var(--topbar-h) - 2*var(--frame-pad)) / 3);
+  min-height:0;
+  scroll-snap-align:start;
+  scroll-snap-stop:always;
+  display:grid;
+  grid-template-columns:var(--split) 1fr;
+  border-bottom:2px solid rgba(25,58,41,0.22);
+  background:transparent;
+  position:relative;
+}
+.call:last-child{border-bottom:0;}
+
+/* draggable split handle */
+.split-handle{
+  position:absolute;top:0;bottom:0;left:var(--split);width:11px;
+  transform:translateX(-6px);cursor:col-resize;z-index:5;
+}
+.split-handle::after{
+  content:"";position:absolute;top:0;bottom:0;left:5px;width:1px;
+  background:transparent;transition:background var(--dur-1) var(--ease-out);
+}
+.split-handle:hover::after,body.resizing .split-handle::after{background:var(--sage);}
+
+/* ------- LEFT: timeline ------- */
+.tl{
+  position:relative;
+  padding:16px 24px 16px 60px;
+  border-right:1px solid var(--border-light);
+  display:flex;flex-direction:column;justify-content:center;gap:9px;
+  overflow:hidden;
+}
+/* keep the left side's natural layout when the split is dragged narrow —
+   content slides behind the divider instead of squeezing */
+.tl > *:not(.node){min-width:410px;}
+.tl::before{
+  content:"";position:absolute;left:31px;top:0;bottom:0;width:1px;background:var(--border-light);
+}
+.call:first-child .tl::before{top:50%;}
+.call:last-child .tl::before{bottom:50%;}
+.node{
+  position:absolute;left:31px;top:50%;transform:translate(-50%,-50%);
+  width:13px;height:13px;border-radius:50%;background:var(--paper);
+  border:2px solid var(--sage-mute);z-index:2;
+}
+.call.is-live .node{
+  border-color:var(--status-live);background:var(--status-live);
+  box-shadow:0 0 0 4px rgba(59,210,122,0.16);
+  animation:pulse 2.4s var(--ease-out) infinite;
+}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 4px rgba(59,210,122,0.16);}50%{box-shadow:0 0 0 7px rgba(59,210,122,0.05);}}
+
+.tl-datehead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.tl-date{font-family:var(--font-mono);font-weight:500;font-size:15px;letter-spacing:0.02em;color:var(--ink);}
+.tl-gap{font-family:var(--font-mono);font-size:10.5px;letter-spacing:0.06em;color:var(--fg-subtle);text-transform:uppercase;}
+
+.tl-title{display:flex;flex-direction:column;gap:3px;}
+.tl-title .name{font-size:18px;font-weight:400;letter-spacing:-0.01em;line-height:1.15;}
+.tl-title .ftitle{font-family:var(--font-mono);font-size:11px;color:var(--fg-subtle);letter-spacing:0.03em;}
+
+.tl-people{display:flex;flex-direction:column;gap:5px;margin-top:2px;}
+.tl-prow{display:flex;gap:9px;align-items:baseline;font-size:12.5px;line-height:1.35;}
+.tl-prow .grp{font-family:var(--font-mono);font-size:9.5px;letter-spacing:0.08em;text-transform:uppercase;
+  color:var(--fg-subtle);flex:none;width:66px;padding-top:1px;}
+.tl-prow .grp.il{color:var(--green);}
+.tl-prow .grp.ae{color:var(--info);}
+.tl-prow .ppl{color:var(--fg-muted);}
+.tl-prow .ppl b{color:var(--fg);font-weight:500;}
+
+.tl-foot{display:flex;align-items:center;gap:10px;margin-top:2px;flex-wrap:wrap;}
+.tl-foot .co{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--fg-muted);}
+.tl-foot .co svg{width:15px;height:15px;color:var(--green);}
+.link-btn{display:inline-flex;align-items:center;gap:7px;font-family:var(--font-mono);
+  font-size:10.5px;letter-spacing:0.08em;text-transform:uppercase;color:var(--fg-muted);
+  border:1px solid var(--border-light);border-radius:var(--radius-pill);padding:5px 12px;
+  background:var(--paper);
+  transition:all var(--dur-1) var(--ease-out);}
+.link-btn:hover{border-color:var(--ink);color:var(--ink);transform:translateY(-1px);}
+.link-btn svg{width:11px;height:11px;transition:transform var(--dur-1) var(--ease-out);}
+.link-btn:hover svg.arrow{transform:translate(2px,-2px);}
+
+/* stage chip */
+.stage-chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border-light);
+  border-radius:var(--radius-pill);padding:4px 11px 4px 9px;font-family:var(--font-mono);
+  font-weight:500;font-size:10.5px;letter-spacing:0.08em;text-transform:uppercase;background:var(--paper);align-self:flex-start;}
+.stage-chip .sdot{width:7px;height:7px;border-radius:50%;background:var(--sage-mute);}
+.stage-chip[data-stage="Intro"] .sdot{background:var(--sage-mute);}
+.stage-chip[data-stage="Working Session"] .sdot{background:var(--info);}
+.stage-chip[data-stage="Proposal"] .sdot{background:var(--green);}
+
+/* ------- RIGHT: data display — horizontal strip of sections ------- */
+.data{
+  display:flex;flex-direction:row;align-items:stretch;
+  overflow-x:auto;overflow-y:hidden;
+  position:relative;
+  background:linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.5));
+}
+.data::-webkit-scrollbar{height:7px;}
+.data::-webkit-scrollbar-track{background:transparent;}
+.data::-webkit-scrollbar-thumb{background:rgba(10,10,10,0.15);border-radius:6px;}
+.data::-webkit-scrollbar-thumb:hover{background:var(--sage-mute);}
+
+.hcol{flex:none;display:flex;flex-direction:column;justify-content:center;gap:8px;
+  padding:14px 22px;border-right:1px solid var(--border-light);}
+.hcol > .label{margin-bottom:1px;flex:none;}
+.hcol.ov{width:360px;}
+.hcol.ke{width:330px;}
+.hcol.list{width:430px;}
+.hcol.quo{width:400px;}
+.hcol.tagc{width:280px;}
+.hcol.kvc{width:430px;}
+
+.cnote{font-size:12px;color:var(--fg-muted);line-height:1.35;margin:0;text-wrap:pretty;}
+
+/* stat row */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.stat-tile{border:1px solid var(--border-light);border-radius:var(--radius-btn);
+  background:var(--paper);padding:6px 11px 7px;display:flex;flex-direction:column;gap:2px;}
+.stat-tile .snum{font-family:var(--font-display);font-weight:500;font-size:18px;line-height:1;letter-spacing:-0.02em;color:var(--green);}
+.stat-tile .snum.neutral{color:var(--ink);}
+.stat-tile .slab{font-family:var(--font-mono);font-size:9.5px;letter-spacing:0.08em;text-transform:uppercase;color:var(--fg-subtle);}
+
+/* signal pills */
+.signals{display:flex;gap:7px;flex-wrap:wrap;}
+.sig{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border-light);
+  border-radius:var(--radius-pill);padding:4px 11px;font-family:var(--font-mono);
+  font-size:10px;letter-spacing:0.05em;text-transform:uppercase;background:var(--paper);}
+.sig .dot{width:7px;height:7px;border-radius:50%;flex:none;}
+.sig.ok .dot{background:var(--green);} .sig.ok{color:var(--green-deep);border-color:rgba(46,107,69,0.3);}
+.sig.warn .dot{background:var(--warning);} .sig.warn{color:var(--warning);border-color:rgba(154,123,46,0.32);}
+.sig.err .dot{background:var(--error);} .sig.err{color:var(--error);border-color:rgba(180,70,47,0.3);}
+.sig.neutral .dot{background:var(--fg-subtle);} .sig.neutral{color:var(--fg-muted);}
+
+.plist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;}
+.plist li{display:flex;gap:9px;font-size:12.5px;line-height:1.35;color:var(--fg-muted);}
+.plist li .idx{font-family:var(--font-mono);font-size:10px;color:var(--green);flex:none;padding-top:1px;min-width:14px;}
+.plist li .idx.dash{color:var(--sage-mute);}
+
+/* quote card */
+.quote{border-left:2px solid var(--green);padding:2px 0 2px 12px;font-size:12.5px;line-height:1.4;
+  color:var(--fg);font-style:italic;}
+.quote .who{display:block;font-style:normal;font-family:var(--font-mono);font-size:10px;
+  letter-spacing:0.06em;text-transform:uppercase;color:var(--fg-subtle);margin-top:3px;}
+.quotes{display:flex;flex-direction:column;gap:9px;}
+
+/* chips row */
+.chips{display:flex;gap:6px;flex-wrap:wrap;}
+.tag{display:inline-flex;align-items:center;border:1px solid var(--border-light);border-radius:var(--radius-pill);
+  padding:3px 10px;font-size:11.5px;color:var(--fg-muted);background:var(--paper);}
+.tag.g{border-color:rgba(46,107,69,0.28);color:var(--green-deep);}
+
+/* key event callout */
+.keyevent{border:1px solid rgba(46,107,69,0.4);border-radius:var(--radius-btn);
+  background:var(--green-06);padding:9px 12px;display:flex;gap:10px;align-items:flex-start;}
+.keyevent svg{width:14px;height:14px;color:var(--green);flex:none;margin-top:2px;}
+.keyevent .ke-l{font-family:var(--font-mono);font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:var(--green);display:block;margin-bottom:1px;}
+.keyevent .ke-b{font-size:12px;line-height:1.4;color:var(--fg);}
+
+/* outcome grid */
+.kv{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:12px;margin:0;}
+.kv dt{font-family:var(--font-mono);font-size:9.5px;letter-spacing:0.06em;text-transform:uppercase;color:var(--fg-subtle);align-self:center;}
+.kv dd{margin:0;color:var(--fg-muted);}
+
+/* scroll hint */
+.hint{position:fixed;right:26px;bottom:26px;z-index:15;display:flex;align-items:center;gap:8px;
+  font-family:var(--font-mono);font-size:10px;letter-spacing:0.08em;text-transform:uppercase;color:var(--chrome-fg-muted);
+  background:var(--chrome);border:1px solid var(--chrome-border);
+  border-radius:var(--radius-pill);padding:6px 12px;transition:opacity var(--dur-2);}
+.hint svg{width:12px;height:12px;animation:bob 1.8s ease-in-out infinite;}
+@keyframes bob{0%,100%{transform:translateY(1px);}50%{transform:translateY(-2px);}}
+body[data-mode="deck"] .hint{display:none;}
+
+/* progress rail on far right (over the dark frame) */
+.prog{position:fixed;right:3px;top:calc(var(--topbar-h) + 20px);z-index:15;display:flex;flex-direction:column;gap:7px;}
+.prog .p{width:6px;height:6px;border-radius:50%;background:rgba(242,243,236,0.25);transition:all var(--dur-2) var(--ease-out);cursor:pointer;}
+.prog .p.on{background:var(--sage);transform:scale(1.35);}
+body[data-mode="deck"] .prog{display:none;}
+
+/* ============ PANE VIEW — one near-fullscreen pane ============ */
+.deck{position:fixed;top:var(--topbar-h);left:0;right:0;bottom:0;display:none;}
+body[data-mode="deck"] .deck{display:block;}
+body[data-mode="deck"] .stage-wrap{display:none;}
+
+/* narrow timeline rail (left) */
+.deck-rail{position:absolute;left:clamp(14px,1.8vw,26px);top:0;bottom:0;width:168px;
+  display:flex;flex-direction:column;justify-content:center;gap:2px;z-index:300;}
+.dr-line{position:absolute;left:6px;top:12%;bottom:12%;width:1px;background:var(--chrome-border);}
+.dr-item{position:relative;display:flex;flex-direction:column;gap:1px;padding:9px 0 9px 24px;cursor:pointer;
+  transition:opacity var(--dur-1) var(--ease-out);}
+.dr-item .dr-dot{position:absolute;left:6px;top:50%;transform:translate(-50%,-50%);
+  width:9px;height:9px;border-radius:50%;background:var(--chrome);border:2px solid var(--chrome-fg-subtle);
+  transition:all var(--dur-2) var(--ease-out);}
+.dr-item .dr-date{font-family:var(--font-mono);font-size:11px;letter-spacing:0.04em;color:var(--chrome-fg-subtle);
+  transition:color var(--dur-1);}
+.dr-item .dr-name{font-size:11px;color:var(--chrome-fg-subtle);opacity:0.75;line-height:1.2;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:138px;}
+.dr-item:hover .dr-date{color:var(--chrome-fg);}
+.dr-item.on .dr-dot{background:var(--sage);border-color:var(--sage);box-shadow:0 0 0 4px var(--sage-10);}
+.dr-item.on .dr-date{color:var(--chrome-fg);font-weight:500;}
+.dr-item.on .dr-name{color:var(--chrome-fg-muted);opacity:1;}
+
+/* pane stage: one big card, vertical slide between calls */
+.deck-stage{position:absolute;left:206px;right:0;top:0;bottom:0;overflow:hidden;}
+.pane{
+  position:absolute;left:0;right:18px;top:13px;bottom:13px;
+  background:var(--paper-2);
+  border:1px solid rgba(242,243,236,0.25);
+  border-radius:18px;
+  box-shadow:0 24px 60px rgba(0,0,0,0.35);
+  transition:transform 460ms var(--ease-out);
+  overflow:hidden;
+  display:flex;flex-direction:column;
+}
+.pane:not(.cur){pointer-events:none;}
+
+.pane-head{flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:18px;
+  padding:18px 26px 13px;border-bottom:1px solid var(--border-light);}
+.ph-l{display:flex;flex-direction:column;gap:7px;min-width:0;}
+.ph-r{display:flex;flex-direction:column;align-items:flex-end;gap:9px;flex:none;}
+.ph-btns{display:flex;gap:8px;align-items:center;}
+.ph-people{display:flex;flex-direction:column;gap:4px;}
+
+/* prev/next chevrons in the pane header */
+.pnav{display:flex;gap:6px;}
+.pnav button{width:30px;height:30px;border:1px solid var(--border-light);border-radius:50%;
+  display:flex;align-items:center;justify-content:center;background:var(--paper);color:var(--fg-muted);
+  transition:all var(--dur-1) var(--ease-out);}
+.pnav button:hover:not(:disabled){border-color:var(--ink);color:var(--ink);transform:translateY(-1px);}
+.pnav button:disabled{opacity:0.3;cursor:default;}
+.pnav svg{width:13px;height:13px;}
+
+/* sections carousel inside the pane (no scrollbar — rotated via keys / scrub) */
+.pane .data{flex:1;min-height:0;overflow:hidden;background:none;}
+.pane .hcol{justify-content:flex-start;padding-top:20px;}
+
+/* section scrub bar */
+.scrub{flex:none;display:flex;gap:5px;padding:10px 14px 12px;border-top:1px solid var(--border-light);
+  touch-action:none;user-select:none;}
+.seg{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;
+  font-family:var(--font-mono);font-size:10px;letter-spacing:0.07em;text-transform:uppercase;
+  color:var(--fg-subtle);border:1px solid var(--border-light);border-radius:var(--radius-pill);
+  padding:7px 10px;background:var(--paper);min-width:0;cursor:pointer;
+  transition:all var(--dur-1) var(--ease-out);}
+.seg span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.seg b{font-weight:500;flex:none;}
+.seg:hover{border-color:var(--sage-mute);color:var(--fg-muted);}
+.seg.on{background:var(--green-deep);border-color:var(--green-deep);color:var(--paper-2);}
+.seg.on b{color:var(--sage);}
+
+@media (max-width:900px){
+  .call{grid-template-columns:1fr;height:auto;min-height:0;scroll-snap-align:none;}
+  .tl > *:not(.node){min-width:0;}
+  .scroller{scroll-snap-type:none;}
+  body{overflow:auto;}
+  .stage-wrap{position:static;margin-top:var(--topbar-h);}
+  .split-handle{display:none;}
+  .deck-rail{display:none;}
+  .deck-stage{left:0;}
+  .viewtog{display:none;}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important;scroll-behavior:auto!important;}
+}
+</style>
+</head>
+<body data-mode="scroll">
+
+<header class="topbar">
+  <div class="nav">
+    <div class="brand">
+      <!-- InstaLILY PetalMark -->
+      <svg class="mark" viewBox="0 0 44 44" fill="currentColor" aria-hidden="true">
+        <path d="M22.434 0H0v22.423C0 34.173 9.569 43.738 21.326 43.738H43.76V21.315C43.76 9.564 34.191 0 22.434 0ZM37.487 20.353H21.355c-7.994 0-14.558-6.24-15.054-14.084h16.162c7.994 0 14.529 6.24 15.024 14.084ZM21.326 37.469c-8.315 0-15.054-6.765-15.054-15.046v-2.1c3.851 3.878 9.219 6.269 15.112 6.269h16.162v10.906H21.355l-.029-.029Z"/>
+      </svg>
+      <div class="wordmark"><b>INSTALILY</b><span>PIPELINE</span></div>
+    </div>
+
+    <div class="nav-sep"></div>
+
+    <div class="selector">
+      <div class="select-wrap">
+        <select id="companySelect" aria-label="Select company">
+          <option value="nations-roof" selected>Nations Roof</option>
+          <option value="_1" disabled>Vantara Field Services — no calls yet</option>
+          <option value="_2" disabled>SRS Distribution — no calls yet</option>
+          <option value="_3" disabled>Tecta America — no calls yet</option>
+        </select>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+    </div>
+
+    <div class="viewtog" role="tablist">
+      <button id="togScroll" class="on" role="tab" aria-selected="true">Scroll</button>
+      <button id="togDeck" role="tab" aria-selected="false">Panes</button>
+    </div>
+
+    <div class="nav-spacer"></div>
+
+    <div class="client-logo">
+      <span class="divider">×</span>
+      <div class="nr-mark">
+        <!-- Nations Roof — typographic logo mark -->
+        <svg class="nr-glyph" viewBox="0 0 44 44" aria-hidden="true">
+          <rect x="1" y="1" width="42" height="42" rx="9" fill="none" stroke="#F2F3EC" stroke-width="1.5"/>
+          <path d="M8 27 L22 12 L36 27" fill="none" stroke="#8FB29C" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+          <path d="M12 27 L12 34 L32 34 L32 27" fill="none" stroke="#F2F3EC" stroke-width="1.5" stroke-linejoin="round"/>
+          <line x1="22" y1="12" x2="22" y2="9" stroke="#8FB29C" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+        <div class="nr-text"><b>Nations Roof</b><span>Commercial Roofing</span></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="stage-wrap">
+  <div class="scroller" id="scroller"></div>
+</div>
+
+<!-- pane view -->
+<div class="deck" id="deck">
+  <div class="deck-rail" id="deckRail"><div class="dr-line"></div></div>
+  <div class="deck-stage" id="deckStage"></div>
+</div>
+
+<div class="prog" id="prog"></div>
+<div class="hint" id="hint">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+  Scroll up — earlier calls
+</div>
+
+<script>
+const DATA = {
+  "deal": {
+    "company": "Nations Roof","sponsor": "AEA Investors","vendor": "InstaLILY",
+    "use_case_focus": "Estimator review agent — margin capture / protection",
+    "commercials": "POC $60k = $10k/mo × 6",
+    "cross_stage_patterns": {
+      "next_step_booked_live": "NO on all 6 calls",
+      "time_since_last_call_days": [null, 15, 20, 22, 8, 21]
+    }
+  },
+  "calls": [
+    {
+      id:"152707939", date:"2026-06-05", url:"https://fathom.video/calls/699471835",
+      fathom_title:"SOW Review", name:"SOW Review — Final Markup", stage:"Proposal",
+      gap:"21 days after prior", length:25,
+      note:"Roadmap / milestones + use-case shift to margin capture are the spine; holdback, competitor and legal items resolved. Effectively pre-signature.",
+      attendees:{ IL:["Raghav Sharma","Steph Chen"], Client:["Ryan Rebstock","Troy Bryce","David Gersh (counsel)"], AEA:["Haroon Ismail","Jim Coleman"] },
+      stats:[ {n:"25", l:"Min",neutral:true},{n:"7",l:"Attendees",neutral:true},{n:"M1–M6",l:"Roadmap"},{n:"$60k",l:"POC locked"} ],
+      signals:[ {t:"Next step not booked",c:"err"},{t:"No demo",c:"neutral"},{t:"DM identified",c:"ok"},{t:"Pricing agreed",c:"ok"} ],
+      keyevent:"USE CASE SHIFTED on-site (Brazelton, GA): throughput / win-rate → margin capture / protection, citing data maturity & volatility across sites. Upstream proposal-generation pushed to a later phase.",
+      lists:[
+        {title:"Objections & questions", dash:true, items:[
+          "KPI attribution — isolate this effort's margin impact vs other initiatives (Troy)",
+          "Cadence must be defined up front, not in month 1 (Troy)",
+          "Hard-coded SOW dates → DocuSign fields",
+          "Restricted competitors: add Tecta + Progressive; make regions; 5 names",
+          "Ownership Schedule B conditioning clause → legal"
+        ]}
+      ],
+      tags:{title:"Phased roadmap", items:["M1 KPIs / access","M1–3 build InstaBrain + rules","M4 UAT","M5 pilot 10–50","M6 go/no-go"]},
+      kv:[ ["Pricing","$60k POC = $10k/mo × 6; holdback → 25% UAT / 75% prod"],["KPIs","Shifted to margin; accuracy, thumbs up/down, margin"],["Tier-1 SMEs","Chris Drum, Don Bergamy, Jeff Hundley, Steve Johnson"] ]
+    },
+    {
+      id:"146812348", date:"2026-05-15", url:"https://fathom.video/calls/674124749",
+      fathom_title:"SOW Review R2", name:"SOW Review — Round 2", stage:"Proposal",
+      gap:"8 days after prior", length:39,
+      note:"Scope-shaping dominates (last-mile review vs move upstream to proposal generation); legal repeatedly deferred to email/offline.",
+      attendees:{ IL:["Raghav Sharma","Jacob Plastina","Steph Chen","Victor Brown (eng)"], Client:["Ryan Rebstock","Troy Bryce","Haroon Ismail","Jeff Hundley","Don Bergamy","Greg Arnold"], AEA:["Jim Coleman"] },
+      absent:"Robbie Speights (declined)",
+      stats:[ {n:"39",l:"Min",neutral:true},{n:"10",l:"Attendees",neutral:true},{n:"4",l:"Data sources"},{n:"24mo",l:"Window set"} ],
+      signals:[ {t:"Next step not booked",c:"err"},{t:"Eng present",c:"ok"},{t:"MSA red lines resolved",c:"ok"},{t:"Robbie absent",c:"warn"} ],
+      lists:[
+        {title:"Objections & questions", dash:true, items:[
+          "MSA red lines — resolved ('your red lines are fine')",
+          "Scope: move upstream to proposal creation vs last-mile review? (Haroon, recurring)",
+          "SMEs: where does AI actually touch the 7-step process? (Greg / Don)",
+          "Ownership Schedule B — condition on payment / uncured breach",
+          "IP / workflows must not be reused even aggregated / anonymized (Haroon)"
+        ]}
+      ],
+      tags:{title:"Data sources defined", items:["Salesforce (pricing entry)","Edge","Historical won/lost bids","Source documents"]},
+      kv:[ ["Phase 1","Last-mile review at funnel step 5–7, post-Salesforce"],["North Star","Move upstream to proposal / quote generation"],["Next","On-site working session to map process end-to-end"] ]
+    },
+    {
+      id:"144413518", date:"2026-05-07", url:"https://fathom.video/calls/663304722",
+      fathom_title:"SOW Review", name:"SOW Review — R1", stage:"Proposal",
+      gap:"22 days after prior", length:47,
+      note:"Heavy commercial / legal (fee-at-risk, ownership, exclusivity, MSA) but solution recap + KPI / baseline definition is the spine — still selling & shaping.",
+      attendees:{ IL:["Raghav Sharma (CGO)","Sumo Das"], Client:["Robbie Speights (CEO)","Ryan Rebstock","Troy Bryce","Haroon Ismail"], AEA:["Louie Sharpe"] },
+      stats:[ {n:"47",l:"Min",neutral:true},{n:"7",l:"Attendees",neutral:true},{n:"4",l:"Data sources"},{n:"6mo",l:"POC / ROI"} ],
+      signals:[ {t:"Next step not booked",c:"err"},{t:"No eng",c:"neutral"},{t:"SOW surfaced",c:"ok"},{t:"CEO present",c:"ok"} ],
+      keyevent:"Robbie reveals current close rate is already ~30% (avg job $225k; want $1–2M) — the headline 22% → 30% metric is going stale.",
+      lists:[
+        {title:"Objections & questions", dash:true, items:[
+          "Fee-at-risk to keep InstaLILY motivated (Robbie)",
+          "Is 6 months enough to know? (Troy)",
+          "Baseline / measurement missing from SOW (Haroon)",
+          "Ownership: who owns software / models; SaaS language conflict (Louie)",
+          "Exclusivity in commercial roofing (Louie); IP must not train a competitor product"
+        ]}
+      ],
+      tags:{title:"Data sources defined", items:["Edge","Viewpoint","Proposal repository","Regulatory / reference data"]},
+      kv:[ ["Recap","Estimator review agent: material discrepancies, compliance, past bids, margins"],["KPIs","Core win rate 22→30%; secondary throughput, margin, compliance"],["MVP","6-month POC; UAT within first months"] ]
+    },
+    {
+      id:"138383854", date:"2026-04-15", url:"https://fathom.video/calls/636935663",
+      fathom_title:"Estimator Deep-Dive", name:"Estimator Deep-Dive", stage:"Working Session",
+      gap:"20 days after prior", length:83,
+      note:"Clean working session (SME ride-along): 3 best estimators / BU presidents, InstaLILY eng present, ~90 min soup-to-nuts on how estimating works.",
+      attendees:{ IL:["Jacob Plastina","Steph Chen","Victor Brown (eng)","Bharat Rao"], Client:["Jeff Hundley (Pres)","Don Bergamy (Pres)","Greg Arnold (Pres)","Sherri Bates"], AEA:["Jim Coleman"] },
+      stats:[ {n:"83",l:"Min",neutral:true},{n:"9",l:"Attendees",neutral:true},{n:"6",l:"Pain points"},{n:"3",l:"BU presidents"} ],
+      signals:[ {t:"Next step not booked",c:"err"},{t:"SMEs in room",c:"ok"},{t:"Eng present",c:"ok"},{t:"Rich for proposal",c:"ok"} ],
+      lists:[
+        {title:"Pain points surfaced", items:[
+          "Estimating is 'touch & experience', no if-this-then-that — huge variance",
+          "Junior material takeoff errors (2.5 vs 2 gal/sq adhesive)",
+          "Labor is the hard variable (crew / site / subs)",
+          "Big-ticket misses (dumpsters, cranes)",
+          "Win/loss feedback rarely obtained (<10–20%)",
+          "Pricing / margin driven by competition, region, season"
+        ]}
+      ],
+      quotes:[
+        {q:"It's really a touch and experience thing more than it is a if-this-then-that program.", who:"Greg Arnold"},
+        {q:"Supposed to put down 2.5 gallons per square and calculating 2 per square… AI would pick those up.", who:"Don Bergamy"},
+        {q:"If we want to win the work, we're pricing the competition.", who:"Jeff Hundley"}
+      ]
+    },
+    {
+      id:"133184120", date:"2026-03-26", url:"https://fathom.video/calls/615964426",
+      fathom_title:"Estimating Demo Review", name:"Estimating Demo Review", stage:"Working Session",
+      gap:"15 days after prior", length:50,
+      note:"Data-landscape / architecture deep-dive with engineers present. Custom demo shown, but Q&A on data, labor, margins & KPIs dominates.",
+      attendees:{ IL:["Sumo Das","Austen Goldsmith","Jacob Plastina","Steph Chen","Iris Cheng (eng)","Dylan Wilbur (eng)"], Client:["Ryan Rebstock (VP ops)","Sherri Bates"], AEA:["Jim Coleman"] },
+      stats:[ {n:"50",l:"Min",neutral:true},{n:"9",l:"Attendees",neutral:true},{n:"5",l:"Pain points"},{n:"22→30",l:"Close ratio %"} ],
+      signals:[ {t:"Next step not booked",c:"err"},{t:"Custom demo",c:"ok"},{t:"Eng present",c:"ok"},{t:"Use case not locked",c:"warn"} ],
+      quotes:[
+        {q:"We're about a 22% closing ratio… goal at least 30 this year.", who:"Ryan Rebstock"},
+        {q:"It's all very manual… I have to hunt and peck.", who:"Ryan Rebstock"},
+        {q:"Bid vs actual: maybe we can pick up seven, eight points.", who:"Ryan Rebstock"}
+      ],
+      tags:{title:"Data & systems captured", items:["Viewpoint (job-cost ERP)","Power BI + warehouse","Edge","Salesforce","Mobile-AL service center"]},
+      kv:[ ["Who it affects","Less-experienced estimators carry lower close ratios across 27 locations"],["Impact","Close ratio 22→30%; '27 different timeframes' to get a bid out"],["Data access","Sumo: ~3 weeks to first pass once into Viewpoint & Power BI"] ]
+    },
+    {
+      id:"129119050", date:"2026-03-11", url:"https://fathom.video/calls/595207496",
+      fathom_title:"Nations Roof × InstaLILY Introduction", name:"Introduction", stage:"Intro",
+      gap:"First call", length:52,
+      note:"Clean intro: first conversation, mutual intros, pain discovery, use-case floating, 2 generic demos, exploratory close.",
+      attendees:{ IL:["Sumo Das (COO)","Iris (eng)","Steph Chen"], Client:["Robbie Speights (CEO)","Sherri Bates (IT Dir)"], AEA:["Louie Sharpe","Jim Coleman"] },
+      stats:[ {n:"52",l:"Min",neutral:true},{n:"7",l:"Attendees",neutral:true},{n:"4",l:"Pain points"},{n:"4",l:"Use cases floated"} ],
+      signals:[ {t:"Next step not booked",c:"err"},{t:"2 generic demos",c:"neutral"},{t:"DM path clear",c:"ok"},{t:"Multithread requested",c:"ok"} ],
+      lists:[
+        {title:"Pain points surfaced", items:[
+          "Win rate stuck ~20%, want 30%",
+          "Change-order margin captured poorly in the field",
+          "Estimating tribal knowledge in ~4–5 top estimators, inconsistent across ~30 branches",
+          "6–8 estimator roles open at any time"
+        ]}
+      ],
+      tags:{title:"Use cases floated", items:["Estimator","Quote-to-Order","Leads Generation","Exception Handling"]},
+      kv:[ ["Systems","Edge, Bluebeam, Salesforce, Viewpoint, warehouse, ADP, Conga"],["Framing","Thought-partner, no vendor-lock, model weights as balance-sheet asset, 30-day exit"],["Next people","Ride-along w/ top estimators Jeff Hundley, Don Bergamy (named, not secured)"] ]
+    }
+  ]
+};
+
+/* chronological: oldest first, most recent last */
+const CALLS = [...DATA.calls].reverse();
+const N = CALLS.length;
+
+/* ---------- render helpers ---------- */
+const svgCo = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5"/></svg>';
+const svgArrow = '<svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17L17 7M9 7h8v8"/></svg>';
+const svgDoc = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>';
+const svgSpark = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18"/></svg>';
+const svgUp = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 15l-6-6-6 6"/></svg>';
+const svgDown = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>';
+
+function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+
+function peopleRows(a, absent){
+  const map=[["IL","il"],["Client",""],["AEA","ae"]];
+  let h="";
+  for(const [key,cls] of map){
+    if(!a[key]||!a[key].length) continue;
+    const names=a[key].map((n,i)=> i===0?`<b>${esc(n)}</b>`:esc(n)).join(", ");
+    const label = key==="IL"?"InstaLILY":key;
+    h+=`<div class="tl-prow"><span class="grp ${cls}">${esc(label)}</span><span class="ppl">${names}</span></div>`;
+  }
+  if(absent) h+=`<div class="tl-prow"><span class="grp">Absent</span><span class="ppl subtle">${esc(absent)}</span></div>`;
+  return h;
+}
+
+function callButtons(c){
+  return `<a class="link-btn" href="${esc(c.url)}" target="_blank" rel="noopener">Fathom ${svgArrow}</a>
+    <button class="link-btn" type="button" title="Coming soon">${svgDoc} Pull transcript</button>`;
+}
+
+/* the info sections of a call, in base (numbered) order */
+function sections(c){
+  const s=[];
+  s.push({t:"Overview", cls:"ov", h:`
+    <p class="cnote">${esc(c.note)}</p>
+    <div class="stats">`+c.stats.map(x=>`<div class="stat-tile"><span class="snum ${x.neutral?'neutral':''}">${esc(x.n)}</span><span class="slab">${esc(x.l)}</span></div>`).join("")+`</div>
+    <div class="signals">`+c.signals.map(x=>`<span class="sig ${x.c}"><span class="dot"></span>${esc(x.t)}</span>`).join("")+`</div>`});
+  if(c.keyevent){
+    s.push({t:"Key event", cls:"ke", h:`<div class="keyevent">${svgSpark}<div><span class="ke-b">${esc(c.keyevent)}</span></div></div>`});
+  }
+  if(c.lists) for(const L of c.lists){
+    s.push({t:L.title, cls:"list", h:`<ul class="plist">`+
+      L.items.map((it,i)=>`<li><span class="idx ${L.dash?'dash':''}">${L.dash?'—':(i+1)}</span><span>${esc(it)}</span></li>`).join("")+`</ul>`});
+  }
+  if(c.quotes){
+    s.push({t:"In their words", cls:"quo", h:`<div class="quotes">`+
+      c.quotes.map(q=>`<div class="quote">"${esc(q.q)}"<span class="who">— ${esc(q.who)}</span></div>`).join("")+`</div>`});
+  }
+  if(c.tags){
+    s.push({t:c.tags.title, cls:"tagc", h:`<div class="chips">`+
+      c.tags.items.map(t=>`<span class="tag g">${esc(t)}</span>`).join("")+`</div>`});
+  }
+  if(c.kv){
+    s.push({t:"Signals captured", cls:"kvc", h:`<dl class="kv">`+
+      c.kv.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")+`</dl>`});
+  }
+  return s;
+}
+
+function renderData(c){
+  return sections(c).map((sec,i)=>
+    `<div class="hcol ${sec.cls}" data-si="${i}"><span class="label"><b class="num">${i+1}</b>${esc(sec.t)}</span>${sec.h}</div>`
+  ).join("");
+}
+
+function renderCall(c, i){
+  const live = i===N-1; /* most recent pulses */
+  const el=document.createElement("div");
+  el.className="call"+(live?" is-live":"");
+  el.innerHTML=`
+    <div class="tl">
+      <div class="node"></div>
+      <div class="tl-datehead">
+        <span class="tl-date">${esc(c.date)}</span>
+        <span class="tl-gap">${esc(c.gap)}</span>
+      </div>
+      <div class="tl-title">
+        <span class="name">${esc(c.name)}</span>
+        <span class="ftitle">${esc(c.fathom_title)}</span>
+      </div>
+      <span class="stage-chip" data-stage="${esc(c.stage)}"><span class="sdot"></span>${esc(c.stage)}</span>
+      <div class="tl-people">${peopleRows(c.attendees, c.absent)}</div>
+      <div class="tl-foot">
+        <span class="co">${svgCo} Nations Roof</span>
+        <span class="co subtle" style="gap:5px">${c.length} min</span>
+        ${callButtons(c)}
+      </div>
+    </div>
+    <div class="data">${renderData(c)}</div>
+    <div class="split-handle" title="Drag to resize"></div>`;
+  return el;
+}
+
+/* wheel over the data strip = horizontal pan ONLY (left side keeps vertical page scroll) */
+function hwheel(el){
+  el.addEventListener("wheel",e=>{
+    if(Math.abs(e.deltaX)>=Math.abs(e.deltaY)) return;      /* native horizontal gesture */
+    const max=el.scrollWidth-el.clientWidth;
+    if(max<1) return;                                        /* nothing to pan — let page scroll */
+    el.scrollLeft+=e.deltaY;
+    e.preventDefault();
+  },{passive:false});
+}
+
+/* ---------- scroll view ---------- */
+const scroller=document.getElementById("scroller");
+CALLS.forEach((c,i)=>scroller.appendChild(renderCall(c,i)));
+scroller.querySelectorAll(".data").forEach(hwheel);
+
+/* draggable left/right split */
+let dragging=false;
+document.addEventListener("pointerdown",e=>{
+  if(e.target.classList && e.target.classList.contains("split-handle")){
+    dragging=true;document.body.classList.add("resizing");e.preventDefault();
+  }
+});
+document.addEventListener("pointermove",e=>{
+  if(!dragging) return;
+  const r=scroller.getBoundingClientRect();
+  const px=Math.max(120, Math.min(e.clientX - r.left, r.width*0.62));
+  document.documentElement.style.setProperty("--split", px+"px");
+});
+document.addEventListener("pointerup",()=>{
+  if(dragging){dragging=false;document.body.classList.remove("resizing");}
+});
+
+/* progress dots (one per call, top = oldest) */
+const prog=document.getElementById("prog");
+CALLS.forEach((_,i)=>{
+  const d=document.createElement("div");d.className="p";
+  d.addEventListener("click",()=>{scroller.scrollTop=i*callH();});
+  prog.appendChild(d);
+});
+const dots=[...prog.children];
+function callH(){return scroller.querySelector(".call").offsetHeight;}
+function paintDots(idx){dots.forEach((d,i)=>d.classList.toggle("on", i>=idx && i<idx+3));}
+
+/* load at the most recent call (bottom); scroll up for earlier */
+let suppressHint=true;
+scroller.style.scrollBehavior="auto";
+scroller.scrollTop=scroller.scrollHeight;
+requestAnimationFrame(()=>{requestAnimationFrame(()=>{
+  scroller.style.scrollBehavior="";
+  suppressHint=false;
+});});
+paintDots(N-3);
+
+const hint=document.getElementById("hint");
+let hintGone=false;
+scroller.addEventListener("scroll",()=>{
+  if(!suppressHint && !hintGone){
+    hintGone=true;hint.style.opacity="0";setTimeout(()=>hint.style.display="none",300);
+  }
+  paintDots(Math.round(scroller.scrollTop/callH()));
+},{passive:true});
+
+/* ---------- pane view: one near-fullscreen pane per call ---------- */
+const deckStage=document.getElementById("deckStage");
+const deckRail=document.getElementById("deckRail");
+let cur=N-1; /* start on the most recent */
+
+/* rotate a pane's sections so section f is on the left (wraps: 4 → 4,1,2,3) */
+function setFront(pane, f){
+  const cols=[...pane.querySelectorAll(".hcol")];
+  const n=cols.length;
+  f=((f%n)+n)%n;
+  if(+pane.dataset.front===f) return;
+  const before=cols.map(c=>c.getBoundingClientRect().left);
+  cols.forEach((c,i)=>c.style.order=String((i-f+n)%n));
+  const after=cols.map(c=>c.getBoundingClientRect().left);
+  cols.forEach((c,i)=>{
+    const dx=before[i]-after[i];
+    if(dx) c.animate([{transform:`translateX(${dx}px)`},{transform:"none"}],
+      {duration:420,easing:"cubic-bezier(0.16,1,0.3,1)"});
+  });
+  pane.dataset.front=String(f);
+  pane.querySelectorAll(".seg").forEach((s,i)=>s.classList.toggle("on",i===f));
+}
+
+const panes=CALLS.map((c,i)=>{
+  const secs=sections(c);
+  const p=document.createElement("div");
+  p.className="pane";
+  p.dataset.front="0";
+  p.innerHTML=`
+    <div class="pane-head">
+      <div class="ph-l">
+        <div class="tl-datehead"><span class="tl-date">${esc(c.date)}</span><span class="tl-gap">${esc(c.gap)} · ${c.length} min</span></div>
+        <div class="tl-title"><span class="name">${esc(c.name)}</span><span class="ftitle">${esc(c.fathom_title)}</span></div>
+        <div class="ph-people">${peopleRows(c.attendees, c.absent)}</div>
+      </div>
+      <div class="ph-r">
+        <div class="ph-btns">
+          <span class="stage-chip" data-stage="${esc(c.stage)}"><span class="sdot"></span>${esc(c.stage)}</span>
+          <div class="pnav">
+            <button class="pn-up" title="Earlier call (↑ / scroll up)">${svgUp}</button>
+            <button class="pn-dn" title="Later call (↓ / scroll down)">${svgDown}</button>
+          </div>
+        </div>
+        <div class="ph-btns">${callButtons(c)}</div>
+      </div>
+    </div>
+    <div class="data">${renderData(c)}</div>
+    <div class="scrub">`+secs.map((s,si)=>
+      `<button class="seg ${si===0?'on':''}" data-si="${si}"><b>${si+1}</b><span>${esc(s.t)}</span></button>`).join("")+`</div>`;
+  p.style.transform=`translateY(${(i-cur)*106}%)`;
+  p.querySelector(".pn-up").addEventListener("click",()=>setCur(cur-1));
+  p.querySelector(".pn-dn").addEventListener("click",()=>setCur(cur+1));
+
+  /* scrub bar: click a segment or drag across it */
+  const scrub=p.querySelector(".scrub");
+  const nSecs=secs.length;
+  function pick(e){
+    const r=scrub.getBoundingClientRect();
+    const si=Math.min(nSecs-1, Math.max(0, Math.floor((e.clientX-r.left)/r.width*nSecs)));
+    setFront(p, si);
+  }
+  scrub.addEventListener("pointerdown",e=>{pick(e);try{scrub.setPointerCapture(e.pointerId);}catch(_){}});
+  scrub.addEventListener("pointermove",e=>{if(e.buttons) pick(e);});
+
+  deckStage.appendChild(p);
+  return p;
+});
+
+const railItems=CALLS.map((c,i)=>{
+  const it=document.createElement("div");
+  it.className="dr-item";
+  it.innerHTML=`<span class="dr-dot"></span><span class="dr-date">${esc(c.date)}</span><span class="dr-name">${esc(c.name)}</span>`;
+  it.addEventListener("click",()=>setCur(i));
+  deckRail.appendChild(it);
+  return it;
+});
+
+function updateDeck(){
+  panes.forEach((p,i)=>{
+    p.style.transform=`translateY(${(i-cur)*106}%)`;
+    p.classList.toggle("cur",i===cur);
+    p.querySelector(".pn-up").disabled = cur===0;
+    p.querySelector(".pn-dn").disabled = cur===N-1;
+  });
+  railItems.forEach((it,i)=>it.classList.toggle("on",i===cur));
+}
+function setCur(i){
+  cur=Math.max(0,Math.min(N-1,i));
+  updateDeck();
+}
+updateDeck();
+
+/* wheel navigates between panes */
+let acc=0, lock=false;
+deckStage.addEventListener("wheel",e=>{
+  e.preventDefault();
+  if(lock) return;
+  acc+=e.deltaY;
+  if(Math.abs(acc)>60){
+    setCur(cur+(acc>0?1:-1));
+    acc=0;lock=true;setTimeout(()=>lock=false,480);
+  }
+},{passive:false});
+
+/* keys: ↑/↓ panes · ←/→ rotate sections · 1–9 bring that section to the left */
+window.addEventListener("keydown",e=>{
+  if(document.body.dataset.mode!=="deck") return;
+  if(e.key==="ArrowUp"){setCur(cur-1);e.preventDefault();return;}
+  if(e.key==="ArrowDown"){setCur(cur+1);e.preventDefault();return;}
+  const pane=panes[cur];
+  if(e.key==="ArrowLeft"){setFront(pane, +pane.dataset.front-1);e.preventDefault();return;}
+  if(e.key==="ArrowRight"){setFront(pane, +pane.dataset.front+1);e.preventDefault();return;}
+  if(/^[1-9]$/.test(e.key)){
+    const si=+e.key-1;
+    if(si < pane.querySelectorAll(".hcol").length){setFront(pane, si);e.preventDefault();}
+  }
+});
+
+/* ---------- view toggle ---------- */
+const togScroll=document.getElementById("togScroll");
+const togDeck=document.getElementById("togDeck");
+function setMode(m){
+  document.body.dataset.mode=m;
+  togScroll.classList.toggle("on",m==="scroll");
+  togDeck.classList.toggle("on",m==="deck");
+  togScroll.setAttribute("aria-selected",m==="scroll");
+  togDeck.setAttribute("aria-selected",m==="deck");
+  if(m==="deck") updateDeck();
+}
+togScroll.addEventListener("click",()=>setMode("scroll"));
+togDeck.addEventListener("click",()=>setMode("deck"));
+</script>
+</body>
+</html>
